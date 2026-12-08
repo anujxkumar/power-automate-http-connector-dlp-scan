@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow HTTP Analyzer</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --text:#1d2430; --muted:#5d6878; --line:#dde2e8; --accent:#1f5fa8; --accent-soft:#e6eef8;
+  --ok:#1e7a46; --warn:#a15c00; --bad:#b3261e; --warn-soft:#fff3e0; --bad-soft:#fdeceb; --ok-soft:#e7f5ec; --code:#f3f5f8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171c; --panel:#1c2027; --text:#e6e9ee; --muted:#9aa4b2; --line:#2e3440; --accent:#6aa5ec; --accent-soft:#1f2b3b;
+    --ok:#5cc58a; --warn:#f0a94a; --bad:#f2827a; --warn-soft:#3a2c17; --bad-soft:#3b1f1d; --ok-soft:#173023; --code:#11141a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171c; --panel:#1c2027; --text:#e6e9ee; --muted:#9aa4b2; --line:#2e3440; --accent:#6aa5ec; --accent-soft:#1f2b3b;
+  --ok:#5cc58a; --warn:#f0a94a; --bad:#f2827a; --warn-soft:#3a2c17; --bad-soft:#3b1f1d; --ok-soft:#173023; --code:#11141a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sub{color:var(--muted);font-size:13px}
+header .spacer{flex:1}
+main{padding:16px 20px;max-width:1500px;margin:0 auto}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+input[type=text],input[type=search],select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.grid2>*{min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+ol.steps{margin:6px 0 0 18px;padding:0}
+ol.steps li{margin-bottom:6px}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+.urlbox{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.urlbox input{flex:1;min-width:240px}
+.genurl{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:8px;word-break:break-all;font-family:Consolas,monospace;font-size:12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.filelist{margin-top:10px;font-size:12px}
+.filelist div{padding:2px 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--muted)}
+.tabs button.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.tabs .count{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:0 7px;margin-left:4px;font-size:11px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi .v{font-size:24px;font-weight:600}
+.kpi .l{color:var(--muted);font-size:12px}
+.kpi.bad .v{color:var(--bad)} .kpi.warn .v{color:var(--warn)}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.toolbar input[type=search]{flex:1;min-width:200px}
+.tablewrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap;max-width:520px;overflow:hidden;text-overflow:ellipsis}
+th{position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none;font-weight:600;z-index:1}
+th .arrow{color:var(--muted);font-size:10px}
+tbody tr:hover{background:var(--accent-soft)}
+tbody tr.click{cursor:pointer}
+.pill{display:inline-block;padding:0 8px;border-radius:10px;font-size:11px;font-weight:600}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.ok{background:var(--ok-soft);color:var(--ok)}
+.findings li{margin-bottom:6px}
+textarea.allow{width:100%;min-height:200px;font-family:Consolas,monospace;font-size:12px}
+.drawer{position:fixed;top:0;right:0;width:min(760px,100%);height:100%;background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.15);transform:translateX(100%);transition:transform .2s;z-index:10;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer .head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer .head h3{margin:0;font-size:15px;flex:1;word-break:break-word}
+.drawer .body{padding:14px 16px;overflow:auto;flex:1}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:60vh}
+.dlpgrid select{padding:3px 6px}
+.hidden{display:none}
+.note{background:var(--warn-soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+@media (max-width:600px){main{padding:12px 16px}header{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Flow HTTP Analyzer</h1>
+    <div class="sub">Power Automate governance without PowerShell sign-in. Everything runs in this page; no data leaves your browser.</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnTheme" title="Toggle light/dark">Theme</button>
+  <button id="btnReset">Clear data</button>
+</header>
+<main>
+  <div class="grid2">
+    <section class="card">
+      <h2>1. Get the data (browser only, no app registration)</h2>
+      <ol class="steps">
+        <li><b>All cloud flows with definitions</b> (Dataverse environments). Enter the environment URL from PPAC &gt; Environments &gt; Environment URL:
+          <div class="urlbox"><input type="text" id="orgUrl" placeholder="https://contoso.crm.dynamics.com"><button id="btnOpenUrl" class="primary">Open query</button></div>
+          <div class="genurl" id="genUrl">The query URL appears here.</div>
+          <div class="small muted">Signed in as a System Administrator, the browser shows JSON. Save it (Ctrl+S, "Save as .json") and drop it below. If the end of the file contains <code>@odata.nextLink</code>, open that link and save the next page too.</div>
+        </li>
+        <li><b>Optional:</b> solution exports (.zip), flow package exports (.zip) or flow definition .json files from the maker portal or the PPManagement tool.</li>
+        <li><b>Optional:</b> PPAC &gt; Manage &gt; Inventory &gt; Download (.csv), and a DLP classification CSV (<code>Dlp_ConnectorClassification.csv</code>, or your own with columns Connector, Classification).</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>2. Load files</h2>
+      <div class="toolbar"><label class="small muted" for="envLabel">Environment name for the next files (optional):</label><input type="text" id="envLabel" placeholder="e.g. Default, Apps Production"></div>
+      <div class="drop" id="drop">Drop .json / .zip / .csv files here, or click to choose<input type="file" id="fileInput" multiple accept=".json,.zip,.csv" class="hidden"></div>
+      <div class="filelist" id="fileList"></div>
+    </section>
+  </div>
+
+  <section class="card" id="results">
+    <div class="tabs" id="tabs"></div>
+    <div id="tab-summary"></div>
+    <div id="tab-flows" class="hidden"></div>
+    <div id="tab-http" class="hidden"></div>
+    <div id="tab-hosts" class="hidden"></div>
+    <div id="tab-dlp" class="hidden"></div>
+    <div id="tab-inventory" class="hidden"></div>
+  </section>
+</main>
+
+<aside class="drawer" id="drawer">
+  <div class="head"><h3 id="drawerTitle"></h3><button id="drawerClose">Close</button></div>
+  <div class="body" id="drawerBody"></div>
+</aside>
+
+<script>
+"use strict";
+/* ---------- state ---------- */
+const S = { flows: [], http: [], files: [], inventory: null, dlp: { cls: {}, deflt: 'Non-business', imported: null, policy: '' }, tab: 'summary', warnings: [] };
+const BUILTIN = { 'builtin:http': 'HTTP', 'builtin:httpwebhook': 'HTTP Webhook', 'builtin:request': 'When a HTTP request is received' };
+const GROUPS = ['Business', 'Non-business', 'Blocked'];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lastSeg = s => String(s || '').split('/').pop().toLowerCase();
+const fmtDate = d => d ? String(d).replace('T', ' ').slice(0, 16) : '';
+function toCsv(rows, cols) {
+  const q = v => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [cols.map(c => q(c.label)).join(',')].concat(rows.map(r => cols.map(c => q(c.csv ? c.csv(r) : r[c.key])).join(','))).join('\r\n');
+}
+function download(name, text, type = 'text/csv') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + text], { type }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function parseCsv(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  const head = rows.shift() || [];
+  return { head, rows: rows.filter(r => r.some(x => x !== '')).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))) };
+}
+
+/* ---------- zip reader (no library: central directory + DecompressionStream) ---------- */
+async function readZip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), out = [];
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Not a zip file');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const ds = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
+    const data = u8.subarray(ds, ds + csize);
+    out.push({ name, get: async () => {
+      if (method === 0) return dec.decode(data);
+      if (method !== 8) throw new Error('Unsupported compression in ' + name);
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).text();
+    } });
+  }
+  return out;
+}
+
+/* ---------- flow definition walker ---------- */
+function uriInfo(uri) {
+  const r = { host: '', kind: 'Static', envVars: '' };
+  if (!uri) { r.kind = 'Empty'; return r; }
+  if (/@\{|^@|parameters\(|variables\(|body\(|outputs\(|triggerBody\(/.test(uri)) r.kind = 'Dynamic';
+  r.envVars = [...new Set([...uri.matchAll(/parameters\('([^']+)'\)/g)].map(m => m[1]))].join('; ');
+  const m = /^(https?):\/\/([^\/\?@\{\}'"]+)/i.exec(uri);
+  if (m) r.host = (m[1] + '://' + m[2]).toLowerCase(); else if (r.kind === 'Dynamic') r.host = '(dynamic)';
+  return r;
+}
+function analyzeDefinition(def, connRefs) {
+  const http = [], conns = new Set();
+  const refMap = {};
+  for (const [k, v] of Object.entries(connRefs || {})) {
+    const api = lastSeg((v && (v.api && v.api.name)) || (v && v.apiName) || (v && v.id) || k);
+    refMap[k] = api; if (api) conns.add(api);
+  }
+  const add = (o) => http.push(o);
+  function walk(node, path) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(n => walk(n, path)); return; }
+    for (const [k, v] of Object.entries(node)) {
+      if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.type === 'string') {
+        const here = path ? path + '/' + k : k, t = v.type, inp = v.inputs || {};
+        if (t === 'Http') { conns.add('builtin:http'); add({ action: k, path: here, kind: 'HTTP (built-in)', dir: 'Outbound', method: inp.method || '', uri: String(inp.uri ?? ''), auth: (inp.authentication && inp.authentication.type) || '' }); }
+        else if (t === 'HttpWebhook') {
+          conns.add('builtin:httpwebhook');
+          const s = inp.subscribe || {}, u = inp.unsubscribe || {};
+          add({ action: k, path: here, kind: 'HTTP Webhook (subscribe)', dir: 'Outbound', method: s.method || '', uri: String(s.uri ?? ''), auth: (s.authentication && s.authentication.type) || '' });
+          if (u.uri) add({ action: k, path: here, kind: 'HTTP Webhook (unsubscribe)', dir: 'Outbound', method: u.method || '', uri: String(u.uri), auth: '' });
+        }
+        else if (t === 'Request' && (!v.kind || /^http$/i.test(v.kind))) {
+          // kind Button / PowerApp / PowerAppV2 / Skills etc. are NOT the HTTP trigger
+          conns.add('builtin:request');
+          add({ action: k, path: here, kind: 'When a HTTP request is received (trigger)', dir: 'Inbound', method: inp.method || 'any', uri: '(generated callback URL)', auth: inp.triggerAuthenticationType || 'Anyone (not set)' });
+        }
+        else if (/^(OpenApiConnection|ApiConnection|OpenApiConnectionWebhook|ApiConnectionWebhook)$/.test(t)) {
+          const h = inp.host || {};
+          let api = h.apiId ? lastSeg(h.apiId) : (h.connectionName && refMap[h.connectionName]) || '';
+          if (!api) { const m = /\['(shared_[^']+)'\]/.exec(JSON.stringify(h)); if (m) api = m[1].toLowerCase(); }
+          if (api) conns.add(api);
+          if (/webcontents/.test(api)) {
+            const ps = inp.parameters || {};
+            const uk = Object.keys(ps).find(x => /url/i.test(x)), mk = Object.keys(ps).find(x => /method/i.test(x));
+            add({ action: k, path: here, kind: 'HTTP with Microsoft Entra ID (connector)', dir: 'Outbound', method: mk ? ps[mk] : '', uri: uk ? String(ps[uk]) : '', auth: 'Entra ID (connection)' });
+          }
+        }
+        walk(v, here);
+      } else walk(v, path);
+    }
+  }
+  if (def) { walk(def.triggers, 'triggers'); walk(def.actions, 'actions'); }
+  return { http, conns: [...conns] };
+}
+
+/* ---------- ingest ---------- */
+function addFlow(f) {
+  const key = (f.env + '|' + (f.id || f.name)).toLowerCase();
+  if (S.flows.some(x => x.key === key)) return false;
+  const a = analyzeDefinition(f.def, f.connRefs);
+  f.key = key; f.connectors = a.conns; f.httpCalls = a.http;
+  f.outbound = a.http.filter(h => h.dir === 'Outbound').length;
+  f.inbound = a.http.filter(h => h.dir === 'Inbound').length;
+  f.anon = a.http.some(h => h.dir === 'Inbound' && /^Anyone/.test(h.auth));
+  f.hasDef = !!f.def;
+  S.flows.push(f);
+  for (const h of a.http) { const u = uriInfo(h.uri); S.http.push(Object.assign({ env: f.env, flow: f.name, flowId: f.id, state: f.state, owner: f.owner, flowKey: key }, h, h.dir === 'Inbound' ? { host: '', uriKind: 'Callback', envVars: '' } : { host: u.host, uriKind: u.kind, envVars: u.envVars })); }
+  return true;
+}
+const STATE = { 0: 'Off', 1: 'On', 2: 'Suspended' };
+function ingestJson(fileName, text, envLabel) {
+  let obj; try { obj = JSON.parse(text.replace(/^﻿/, '')); } catch (e) { return { added: 0, note: 'not valid JSON' }; }
+  let added = 0, note = '';
+  if (obj && Array.isArray(obj.value)) {
+    const ctx = obj['@odata.context'] || ''; const host = (/^https?:\/\/([^\/]+)/.exec(ctx) || [])[1] || '';
+    const env = envLabel || host || 'Dataverse';
+    for (const w of obj.value) {
+      if (!w.clientdata) continue;
+      let cd = null; try { cd = JSON.parse(w.clientdata); } catch (e) { continue; }
+      const p = (cd && cd.properties) || {};
+      const ou = w.owninguser || {};
+      if (addFlow({ env, name: w.name, id: w.workflowid, state: STATE[w.statecode] ?? String(w.statecode ?? ''), owner: ou.fullname || '', ownerEmail: ou.internalemailaddress || '',
+        ownerDisabled: ou.isdisabled === true, createdBy: (w.createdby && w.createdby.fullname) || '', created: w.createdon, modified: w.modifiedon, managed: w.ismanaged,
+        source: 'Dataverse', def: p.definition, connRefs: p.connectionReferences, raw: cd })) added++;
+    }
+    if (obj['@odata.nextLink']) { note = 'MORE PAGES: open @odata.nextLink from this file and load that page too'; S.warnings.push(fileName + ': ' + note); }
+    if (!obj.value.length) note = 'no rows';
+    else if (!added && !obj.value.some(w => w.clientdata)) note = 'no clientdata column - use the generated query URL';
+    return { added, note };
+  }
+  const list = Array.isArray(obj) ? obj : [obj];
+  for (const o of list) {
+    if (!o || typeof o !== 'object') continue;
+    const p = o.properties || {};
+    const def = p.definition || o.definition || ((o.triggers || o.actions) ? o : null);
+    if (!def) continue;
+    const guid = (/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(fileName) || [])[1] || (typeof o.name === 'string' ? o.name : '');
+    let name = p.displayName || o.displayName || fileName.split('/').pop().replace(/\.json$/i, '').replace(/[-_]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, '');
+    if (addFlow({ env: envLabel || '(file)', name, id: guid || name, state: p.state || '', owner: (p.creator && p.creator.userId) || '', source: fileName.split('/').pop(), def,
+      connRefs: p.connectionReferences || o.connectionReferences, created: p.createdTime || '', modified: p.lastModifiedTime || '', raw: o })) added++;
+  }
+  return { added, note: added ? '' : 'no flow definition found' };
+}
+function ingestCsv(fileName, text) {
+  const t = parseCsv(text);
+  const hasClass = t.head.some(h => /^classification$/i.test(h)) && t.head.some(h => /^connector/i.test(h));
+  if (hasClass) {
+    S.dlp.imported = t.rows; const pols = [...new Set(t.rows.map(r => r.Policy || r.PolicyName || ''))];
+    S.dlp.policy = pols[0] || ''; applyDlpImport();
+    return { added: 0, note: `DLP classification: ${t.rows.length} rows, ${pols.filter(Boolean).length || 1} policy` };
+  }
+  S.inventory = t;
+  return { added: 0, note: `inventory: ${t.rows.length} rows` };
+}
+function applyDlpImport() {
+  if (!S.dlp.imported) return;
+  const norm = s => String(s || '').toLowerCase();
+  const map = { confidential: 'Business', business: 'Business', general: 'Non-business', 'non-business': 'Non-business', nonbusiness: 'Non-business', blocked: 'Blocked' };
+  const rows = S.dlp.imported.filter(r => !S.dlp.policy || (r.Policy || r.PolicyName || '') === S.dlp.policy);
+  for (const c of allConnectors()) {
+    const label = connLabel(c).toLowerCase();
+    const hit = rows.find(r => norm(lastSeg(r.ConnectorId || r.connectorId)) === c || norm(r.Connector || r.ConnectorName) === label || norm(r.Connector) === c);
+    if (hit) S.dlp.cls[c] = map[norm(hit.Classification)] || S.dlp.cls[c];
+  }
+}
+async function handleFiles(fileList) {
+  const env = $('envLabel').value.trim();
+  for (const file of fileList) {
+    const entry = { name: file.name, msg: 'reading...' }; S.files.push(entry); renderFiles();
+    try {
+      if (/\.zip$/i.test(file.name)) {
+        const entries = await readZip(await file.arrayBuffer()); let added = 0;
+        for (const e of entries) if (/\.json$/i.test(e.name) && !/(manifest|apisMap|connectionsMap|\[Content_Types\])/i.test(e.name)) added += ingestJson(e.name, await e.get(), env).added;
+        entry.msg = `${added} flows from ${entries.length} zip entries`;
+      } else if (/\.csv$/i.test(file.name)) {
+        entry.msg = ingestCsv(file.name, await file.text()).note;
+      } else {
+        const r = ingestJson(file.name, await file.text(), env);
+        entry.msg = `${r.added} flows` + (r.note ? ' - ' + r.note : '');
+      }
+    } catch (e) { entry.msg = 'ERROR: ' + e.message; }
+    renderFiles();
+  }
+  applyDlpImport();
+  renderAll();
+}
+
+/* ---------- DLP what-if ---------- */
+function allConnectors() { const s = new Set(); S.flows.forEach(f => f.connectors.forEach(c => s.add(c))); return [...s].sort(); }
+function connLabel(c) { return BUILTIN[c] || (c === 'shared_webcontents' ? 'HTTP with Microsoft Entra ID' : c); }
+function clsOf(c) { return S.dlp.cls[c] || S.dlp.deflt; }
+function dlpStatus(f) {
+  const g = { Business: [], 'Non-business': [], Blocked: [] };
+  f.connectors.forEach(c => g[clsOf(c)].push(connLabel(c)));
+  const st = g.Blocked.length ? 'BLOCKED' : (g.Business.length && g['Non-business'].length ? 'MIXED' : 'OK');
+  return { st, g };
+}
+
+/* ---------- table component ---------- */
+function table(el, rows, cols, opts = {}) {
+  const st = el._st || (el._st = { sort: opts.sort || null, dir: opts.dir || 1, q: '' });
+  el.innerHTML = `<div class="toolbar"><input type="search" placeholder="Filter (matches any column)" value="${esc(st.q)}"><span class="muted small cnt"></span>${(opts.extra || '')}<button class="exp">Export CSV</button></div><div class="tablewrap"><table><thead><tr>${cols.map(c => `<th data-k="${c.key}">${esc(c.label)} <span class="arrow">${st.sort === c.key ? (st.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+  const tb = el.querySelector('tbody'), inp = el.querySelector('input[type=search]'), cnt = el.querySelector('.cnt');
+  const val = (r, c) => c.sortVal ? c.sortVal(r) : r[c.key];
+  function view() {
+    const q = st.q.toLowerCase();
+    let v = q ? rows.filter(r => cols.some(c => String(c.csv ? c.csv(r) : r[c.key] ?? '').toLowerCase().includes(q))) : rows.slice();
+    if (st.sort) { const c = cols.find(x => x.key === st.sort); v.sort((a, b) => { const x = val(a, c), y = val(b, c); return (x == null ? -1 : y == null ? 1 : typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * st.dir; }); }
+    return v;
+  }
+  function draw() {
+    const v = view(), lim = v.slice(0, 3000);
+    tb.innerHTML = lim.map((r, i) => `<tr class="${opts.onClick ? 'click' : ''}" data-i="${i}">${cols.map(c => `<td title="${esc(c.csv ? c.csv(r) : r[c.key])}">${c.html ? c.html(r) : esc(r[c.key])}</td>`).join('')}</tr>`).join('');
+    cnt.textContent = `${v.length} of ${rows.length} rows` + (v.length > 3000 ? ' (first 3000 shown; export has all)' : '');
+    tb._v = lim;
+  }
+  inp.addEventListener('input', () => { st.q = inp.value; draw(); });
+  el.querySelectorAll('th').forEach(th => th.addEventListener('click', () => { const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : 1; st.sort = k; table(el, rows, cols, opts); }));
+  el.querySelector('.exp').addEventListener('click', () => download((opts.name || 'export') + '.csv', toCsv(view(), cols)));
+  if (opts.onClick) tb.addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) opts.onClick(tb._v[+tr.dataset.i]); });
+  if (opts.after) opts.after(el);
+  draw();
+}
+
+/* ---------- renderers ---------- */
+const pill = (t, k) => `<span class="pill ${k}">${esc(t)}</span>`;
+function renderFiles() { $('fileList').innerHTML = S.files.map(f => `<div><b>${esc(f.name)}</b> <span class="muted">${esc(f.msg)}</span></div>`).join(''); }
+function hosts() {
+  const m = new Map();
+  S.http.filter(h => h.dir === 'Outbound').forEach(h => {
+    const k = h.host || '(empty)'; const o = m.get(k) || { host: k, flows: new Set(), calls: 0, dynamic: 0, envs: new Set() };
+    o.flows.add(h.flowKey); o.calls++; if (h.uriKind === 'Dynamic') o.dynamic++; o.envs.add(h.env); m.set(k, o);
+  });
+  return [...m.values()].map(o => ({ host: o.host, flows: o.flows.size, calls: o.calls, dynamic: o.dynamic, envs: [...o.envs].join('; ') })).sort((a, b) => b.flows - a.flows);
+}
+function renderTabs() {
+  const anon = S.http.filter(h => h.dir === 'Inbound' && /^Anyone/.test(h.auth)).length;
+  const issues = S.flows.filter(f => dlpStatus(f).st !== 'OK').length;
+  const tabs = [['summary', 'Summary'], ['flows', 'Flows', S.flows.length], ['http', 'HTTP endpoints', S.http.length], ['hosts', 'Hosts & allow-list', hosts().length], ['dlp', 'DLP what-if', issues], ['inventory', 'Inventory CSV', S.inventory ? S.inventory.rows.length : 0]];
+  $('tabs').innerHTML = tabs.map(t => `<button data-t="${t[0]}" class="${S.tab === t[0] ? 'active' : ''}">${t[1]}${t[2] != null ? `<span class="count">${t[2]}</span>` : ''}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.t; renderAll(); }));
+  ['summary', 'flows', 'http', 'hosts', 'dlp', 'inventory'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== S.tab));
+}
+function renderSummary() {
+  const el = $('tab-summary');
+  if (!S.flows.length && !S.inventory) { el.innerHTML = '<p class="muted">Load files above to start. Nothing is uploaded; parsing happens in this page.</p>'; return; }
+  const usesHttp = S.flows.filter(f => f.httpCalls.length).length, hs = hosts().filter(h => h.host !== '(dynamic)' && h.host !== '(empty)');
+  const dyn = S.http.filter(h => h.uriKind === 'Dynamic').length, anon = S.flows.filter(f => f.anon).length;
+  const noDef = S.flows.filter(f => !f.hasDef).length, orphan = S.flows.filter(f => f.ownerDisabled).length;
+  const dl = S.flows.map(dlpStatus), blocked = dl.filter(d => d.st === 'BLOCKED').length, mixed = dl.filter(d => d.st === 'MIXED').length;
+  const envs = [...new Set(S.flows.map(f => f.env))];
+  const k = (v, l, cls = '') => `<div class="kpi ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  el.innerHTML = `<div class="kpis">${k(S.flows.length, 'Flows loaded (' + envs.length + ' env)')}${k(usesHttp, 'Flows using HTTP', usesHttp ? 'warn' : '')}${k(hs.length, 'Distinct outbound hosts')}${k(dyn, 'Dynamic URLs (not enforceable by endpoint filtering)', dyn ? 'warn' : '')}${k(anon, 'HTTP triggers open to anyone', anon ? 'bad' : '')}${k(orphan, 'Flows whose owner is disabled', orphan ? 'warn' : '')}${k(blocked + mixed, 'DLP what-if: blocked or mixed', blocked + mixed ? 'bad' : '')}</div>
+  <h2 style="font-size:15px">Findings</h2><ul class="findings">
+  ${usesHttp ? `<li><b>${usesHttp}</b> flows use built-in HTTP actions or triggers. PPAC Inventory does not list these as connectors, but DLP governs them. Review <a href="#" data-go="http">HTTP endpoints</a>.</li>` : ''}
+  ${hs.length ? `<li><b>${hs.length}</b> external hosts are called. Approve or reject each in <a href="#" data-go="hosts">Hosts &amp; allow-list</a>; the draft endpoint-filtering rules are generated there.</li>` : ''}
+  ${dyn ? `<li><b>${dyn}</b> HTTP calls build their URL at run time (expressions or environment variables). DLP endpoint filtering cannot evaluate these; review them manually.</li>` : ''}
+  ${anon ? `<li><b>${anon}</b> flows have a "When a HTTP request is received" trigger that anyone with the URL can call. Restrict "Who can trigger the flow".</li>` : ''}
+  ${orphan ? `<li><b>${orphan}</b> flows are owned by a disabled user (Dataverse). Reassign owners.</li>` : ''}
+  ${blocked + mixed ? `<li>Under the current <a href="#" data-go="dlp">DLP what-if</a> classification, <b>${blocked}</b> flows would be blocked and <b>${mixed}</b> would mix Business and Non-business connectors.</li>` : ''}
+  ${noDef ? `<li>${noDef} flows had no definition in the source file and could not be scanned.</li>` : ''}
+  ${S.warnings.map(w => `<li class="muted">${esc(w)}</li>`).join('')}
+  </ul>`;
+  el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); S.tab = a.dataset.go; renderAll(); }));
+}
+function openFlow(f) {
+  $('drawerTitle').textContent = f.name;
+  const d = dlpStatus(f);
+  $('drawerBody').innerHTML = `<p class="small muted">${esc(f.env)} · ${esc(f.state)} · owner ${esc(f.owner || '?')}${f.ownerDisabled ? ' ' + pill('owner disabled', 'warn') : ''} · ${esc(f.source)}<br>ID ${esc(f.id)}</p>
+    <p>DLP what-if: ${pill(d.st, d.st === 'OK' ? 'ok' : 'bad')} <span class="small muted">Business: ${esc(d.g.Business.join(', ') || '-')} · Non-business: ${esc(d.g['Non-business'].join(', ') || '-')} · Blocked: ${esc(d.g.Blocked.join(', ') || '-')}</span></p>
+    <h4>HTTP calls (${f.httpCalls.length})</h4>
+    ${f.httpCalls.length ? '<pre>' + esc(f.httpCalls.map(h => `[${h.dir}] ${h.kind} ${h.method} ${h.uri}\n    path: ${h.path}   auth: ${h.auth}`).join('\n')) + '</pre>' : '<p class="muted">None</p>'}
+    <h4>Connectors</h4><p class="small">${esc(f.connectors.map(connLabel).join(', ') || '-')}</p>
+    <h4>Definition</h4><button id="btnDef">Show definition JSON</button> <button id="btnDefDl">Download JSON</button><div id="defBox"></div>`;
+  $('btnDef').onclick = () => { $('defBox').innerHTML = '<pre>' + esc(JSON.stringify(f.def, null, 2)) + '</pre>'; };
+  $('btnDefDl').onclick = () => download((f.name || 'flow').replace(/[^\w\-]+/g, '_') + '.json', JSON.stringify(f.raw || f.def, null, 2), 'application/json');
+  $('drawer').classList.add('open');
+}
+function renderFlows() {
+  table($('tab-flows'), S.flows, [
+    { key: 'env', label: 'Environment' }, { key: 'name', label: 'Flow' }, { key: 'state', label: 'State' },
+    { key: 'owner', label: 'Owner', html: f => esc(f.owner) + (f.ownerDisabled ? ' ' + pill('disabled', 'warn') : ''), csv: f => f.owner + (f.ownerDisabled ? ' (disabled)' : '') },
+    { key: 'outbound', label: 'HTTP out' }, { key: 'inbound', label: 'HTTP trigger' },
+    { key: 'anon', label: 'Anonymous trigger', html: f => f.anon ? pill('Anyone', 'bad') : '', csv: f => f.anon ? 'Yes' : '' },
+    { key: 'dlp', label: 'DLP what-if', html: f => { const s = dlpStatus(f).st; return s === 'OK' ? '' : pill(s, 'bad'); }, csv: f => dlpStatus(f).st, sortVal: f => dlpStatus(f).st },
+    { key: 'conns', label: 'Connectors', csv: f => f.connectors.map(connLabel).join('; '), html: f => esc(f.connectors.map(connLabel).join(', ')), sortVal: f => f.connectors.length },
+    { key: 'modified', label: 'Modified', html: f => esc(fmtDate(f.modified)), csv: f => f.modified },
+    { key: 'id', label: 'Flow ID' }
+  ], { name: 'flows', onClick: openFlow, sort: 'outbound', dir: -1 });
+}
+function renderHttp() {
+  table($('tab-http'), S.http, [
+    { key: 'env', label: 'Environment' }, { key: 'flow', label: 'Flow' }, { key: 'dir', label: 'Direction' }, { key: 'kind', label: 'Kind' },
+    { key: 'method', label: 'Method' }, { key: 'host', label: 'Host' },
+    { key: 'uriKind', label: 'URL type', html: h => h.uriKind === 'Dynamic' ? pill('Dynamic', 'warn') : esc(h.uriKind) },
+    { key: 'uri', label: 'URL' }, { key: 'envVars', label: 'Env variables' },
+    { key: 'auth', label: 'Auth', html: h => /^Anyone/.test(h.auth) ? pill(h.auth, 'bad') : esc(h.auth) },
+    { key: 'path', label: 'Action path' }, { key: 'state', label: 'Flow state' }, { key: 'owner', label: 'Owner' }
+  ], { name: 'http_endpoints', onClick: h => openFlow(S.flows.find(f => f.key === h.flowKey)) });
+}
+function allowList() {
+  const hs = hosts().filter(h => /^https?:\/\//.test(h.host));
+  const lines = ['# DRAFT endpoint filtering rules for the HTTP connector', '# DLP policy > Prebuilt connectors > HTTP > Configure connector > Connector endpoints', '# Review each host with the security team before applying. Pilot on Test first (feature is preview).', '# Order  Behavior  Endpoint'];
+  hs.forEach((h, i) => lines.push(`${String(i + 1).padEnd(6)} Allow     ${h.host}/*`));
+  lines.push(`${String(hs.length + 1).padEnd(6)} Deny      *`);
+  return lines.join('\n');
+}
+function renderHosts() {
+  const el = $('tab-hosts');
+  table(el, hosts(), [{ key: 'host', label: 'Host' }, { key: 'flows', label: 'Flows' }, { key: 'calls', label: 'Calls' }, { key: 'dynamic', label: 'Dynamic calls' }, { key: 'envs', label: 'Environments' }],
+    { name: 'http_hosts', after: e => { const d = document.createElement('div'); d.innerHTML = `<h2 style="font-size:15px;margin-top:16px">Draft DLP endpoint-filtering rules</h2><p class="small muted">Dynamic URLs are not evaluated by endpoint filtering. Keep the final <code>Deny *</code> rule.</p><textarea class="allow" readonly>${esc(allowList())}</textarea><div class="toolbar"><button id="btnCopyAllow">Copy</button><button id="btnDlAllow">Download .txt</button></div>`; e.appendChild(d);
+      d.querySelector('#btnCopyAllow').onclick = () => navigator.clipboard.writeText(allowList());
+      d.querySelector('#btnDlAllow').onclick = () => download('http_allow_list_draft.txt', allowList(), 'text/plain'); } });
+}
+function renderDlp() {
+  const el = $('tab-dlp'); const conns = allConnectors();
+  if (!conns.length) { el.innerHTML = '<p class="muted">Load flows first.</p>'; return; }
+  const pols = S.dlp.imported ? [...new Set(S.dlp.imported.map(r => r.Policy || r.PolicyName || '').filter(Boolean))] : [];
+  const rows = conns.map(c => ({ c, label: connLabel(c), flows: S.flows.filter(f => f.connectors.includes(c)).length }));
+  const opt = (sel) => GROUPS.map(g => `<option ${sel === g ? 'selected' : ''}>${g}</option>`).join('');
+  const res = S.flows.map(f => Object.assign({ f }, dlpStatus(f))).filter(x => x.st !== 'OK');
+  el.innerHTML = `<p class="small muted">Set each connector's group the way the policy has it (or will have it). Connectors not set use the default group. Importing <code>Dlp_ConnectorClassification.csv</code> fills this in. Built-in HTTP rows are what PPAC Inventory misses.</p>
+  <div class="toolbar">Default group for unlisted connectors <select id="dlpDefault">${opt(S.dlp.deflt)}</select>
+  ${pols.length ? `Policy <select id="dlpPolicy">${pols.map(p => `<option ${p === S.dlp.policy ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+  <button id="dlpHttpBlock">Simulate: block HTTP family</button><button id="dlpClear">Reset</button></div>
+  <div class="grid2"><div><div class="tablewrap dlpgrid"><table><thead><tr><th>Connector</th><th>Flows</th><th>Group</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td>${esc(r.label)}${r.c.startsWith('builtin:') ? ' ' + pill('built-in', 'warn') : ''}</td><td>${r.flows}</td><td><select data-c="${esc(r.c)}">${opt(clsOf(r.c))}</select></td></tr>`).join('')}
+  </tbody></table></div></div><div id="dlpRes"></div></div>`;
+  el.querySelectorAll('select[data-c]').forEach(s => s.onchange = () => { S.dlp.cls[s.dataset.c] = s.value; renderAll(); });
+  $('dlpDefault').onchange = e => { S.dlp.deflt = e.target.value; renderAll(); };
+  if ($('dlpPolicy')) $('dlpPolicy').onchange = e => { S.dlp.policy = e.target.value; S.dlp.cls = {}; applyDlpImport(); renderAll(); };
+  $('dlpHttpBlock').onclick = () => { ['builtin:http', 'builtin:httpwebhook', 'builtin:request', 'shared_webcontents'].forEach(c => S.dlp.cls[c] = 'Blocked'); renderAll(); };
+  $('dlpClear').onclick = () => { S.dlp.cls = {}; S.dlp.deflt = 'Non-business'; applyDlpImport(); renderAll(); };
+  const resEl = $('dlpRes'); resEl._st = null;
+  table(resEl, res, [
+    { key: 'st', label: 'Status', html: r => pill(r.st, 'bad') }, { key: 'env', label: 'Environment', csv: r => r.f.env, html: r => esc(r.f.env) },
+    { key: 'flow', label: 'Flow', csv: r => r.f.name, html: r => esc(r.f.name) },
+    { key: 'bl', label: 'Blocked', csv: r => r.g.Blocked.join('; '), html: r => esc(r.g.Blocked.join(', ')) },
+    { key: 'bz', label: 'Business', csv: r => r.g.Business.join('; '), html: r => esc(r.g.Business.join(', ')) },
+    { key: 'nb', label: 'Non-business', csv: r => r.g['Non-business'].join('; '), html: r => esc(r.g['Non-business'].join(', ')) },
+    { key: 'owner', label: 'Owner', csv: r => r.f.owner, html: r => esc(r.f.owner) }
+  ], { name: 'dlp_whatif', onClick: r => openFlow(r.f) });
+}
+function renderInventory() {
+  const el = $('tab-inventory');
+  if (!S.inventory) { el.innerHTML = '<p class="muted">Optional: load the CSV from PPAC &gt; Manage &gt; Inventory &gt; Download. Note that Inventory never lists built-in HTTP; use the other tabs for that.</p>'; return; }
+  const cols = S.inventory.head.map(h => ({ key: h, label: h }));
+  table(el, S.inventory.rows, cols, { name: 'inventory' });
+}
+function renderAll() {
+  renderTabs(); renderSummary();
+  ({ flows: renderFlows, http: renderHttp, hosts: renderHosts, dlp: renderDlp, inventory: renderInventory })[S.tab]?.();
+}
+
+/* ---------- wiring ---------- */
+function buildQuery() {
+  let u = $('orgUrl').value.trim().replace(/\/+$/, '');
+  if (!u) { $('genUrl').textContent = 'The query URL appears here.'; return ''; }
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  const q = u + "/api/data/v9.2/workflows?$select=workflowid,name,statecode,clientdata,createdon,modifiedon,ismanaged&$expand=owninguser($select=fullname,internalemailaddress,isdisabled),createdby($select=fullname)&$filter=category eq 5";
+  $('genUrl').textContent = q; return q;
+}
+$('orgUrl').addEventListener('input', buildQuery);
+$('btnOpenUrl').addEventListener('click', () => { const q = buildQuery(); if (q) window.open(q, '_blank', 'noopener'); });
+const drop = $('drop');
+drop.addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleFiles([...e.dataTransfer.files]));
+$('drawerClose').addEventListener('click', () => $('drawer').classList.remove('open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('drawer').classList.remove('open'); });
+$('btnReset').addEventListener('click', () => { if (!confirm('Clear all loaded data?')) return; S.flows = []; S.http = []; S.files = []; S.inventory = null; S.warnings = []; S.dlp = { cls: {}, deflt: 'Non-business', imported: null, policy: '' }; renderFiles(); renderAll(); });
+$('btnTheme').addEventListener('click', () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; });
+window.__S = S;
+renderAll();
+</script>
+</body>
+</html>
