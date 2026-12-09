@@ -114,7 +114,7 @@ It reads both Dataverse and the Power Automate admin API, so it also finds flows
    Add-PowerAppsAccount
    Get-DlpPolicy | Select-Object displayName, name, environmentType, lastModifiedTime
    ```
-5. Run a DLP impact preview: script `04` of the [governance toolkit](https://github.com/kumarxanuj/power-platform-governance-toolkit/tree/main/script-pack) with `-SimulateBlock 'HTTP','HTTP Webhook'`, or the DLP view of the [management app](https://github.com/kumarxanuj/power-platform-management-app).
+5. Run a DLP impact preview: script `04` of the [governance toolkit](https://github.com/anujxkumar/power-platform-governance-toolkit/tree/main/script-pack) with `-SimulateBlock 'HTTP','HTTP Webhook'`, or the DLP view of the [management app](https://github.com/anujxkumar/power-platform-management-app).
 6. Tell owners of BLOCKED / MIXED flows before saving the policy.
 7. Apply the policy to **non-production first** and watch flow failures for a week, then production.
 
