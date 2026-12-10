@@ -3,6 +3,13 @@
 > **Use this when:** you are about to block or restrict the **HTTP / HTTP Webhook** connectors (or add DLP endpoint filtering), and you need to know which flows use built-in HTTP actions or *When a HTTP request is received* triggers, and which hosts they call.
 > **Platforms:** Power Automate, Dataverse Web API, Power Automate admin API, Power Platform DLP, Azure Cloud Shell, any browser · **Effort:** 15–60 min depending on environments · **Risk:** Low (read-only)
 
+> [!NOTE]
+> **In plain words:** Before you block Power Automate flows from calling outside websites, you need to know which flows do it. Microsoft's built-in inventory misses these calls, so blocking them blindly can break things nobody knew about. These tools read every flow and list exactly which ones call out, and where to.
+>
+> **Who it helps:** Power Platform admins about to tighten data loss prevention (DLP) rules.  
+> **What you end up with:** A clear list of affected flows and web addresses before you change any rules.  
+> **Real-world size:** 15–60 minutes, read-only.
+
 **At a glance**
 
 ```mermaid
