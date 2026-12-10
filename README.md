@@ -3,6 +3,16 @@
 > **Use this when:** you are about to block or restrict the **HTTP / HTTP Webhook** connectors (or add DLP endpoint filtering), and you need to know which flows use built-in HTTP actions or *When a HTTP request is received* triggers, and which hosts they call.
 > **Platforms:** Power Automate, Dataverse Web API, Power Automate admin API, Power Platform DLP, Azure Cloud Shell, any browser · **Effort:** 15–60 min depending on environments · **Risk:** Low (read-only)
 
+**At a glance**
+
+```mermaid
+flowchart LR
+  A["All environments"] --> B["Scan flows for<br/>HTTP actions"]
+  B --> C["List endpoints<br/>and owners"]
+  C --> D["Impact report"]
+  D --> E["Apply DLP policy<br/>block or allow-list"]
+```
+
 ## Contents
 - [Repository files](#repository-files)
 - [1. Overview & scope](#1-overview--scope)
