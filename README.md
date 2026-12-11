@@ -161,6 +161,14 @@ The scans change nothing. If a DLP change goes wrong: edit the policy, move the 
 
 ---
 
+## Symptoms and error messages this guide helps with
+
+If you searched for one of these, you're in the right place:
+
+- **Find all Power Automate flows that use the HTTP action or HTTP trigger**: Inventory scripts.
+- **Flows suspended after a DLP policy blocks the HTTP connector**: Impact check before tightening DLP.
+- **Power Platform DLP policy for HTTP connectors**: Rollout approach.
+
 ## References
 - [Data policies (DLP) overview](https://learn.microsoft.com/power-platform/admin/wp-data-loss-prevention)
 - [Connector endpoint filtering](https://learn.microsoft.com/power-platform/admin/connector-endpoint-filtering)
